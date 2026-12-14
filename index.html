@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The witness</title>
+<meta name="claude:search" content="An anime-style detective game in five cases across New York, Tokyo, Shanghai, Paris and Lyon. Search illustrated crime scenes, question a live witness in your own words, catch a lying suspect by presenting evidence during cross-examination, then fill in a deduction board to close the case. Like a visual novel courtroom mystery or whodunit puzzle, with no violence.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a Japanese mystery visual novel — playful, tense, character-first.
+   IDEA: the game's own screen: a lit scene, a dialogue box, a case file you flip open, and a red "Contradiction!" when you catch a lie.
+   PICTURE: painted city scenes with portrait cut-ins of the cast.
+   COLOUR/TYPE: midnight plum ground, crimson for accusations, Mina's teal for help, paper white for evidence. Dela Gothic One for impact, Zen Kaku Gothic New for dialogue.
+   LAYOUT: top bar, the stage, the dialogue box, then the phase panel; on phones the dialogue box sits under the scene. */
+:root{color-scheme:dark;--bg:#140f1d;--ink:#f3eff8;--mute:#a59cb5;--panel:#1e1729;--panel2:#2a2138;--line:#3b3050;--red:#e8344e;--teal:#1fb5a8;--paper:#fbf8f1;--paperInk:#1d1726;--gold:#f6c945}
+:root[data-theme=light]{--bg:#efe9f5;--ink:#1d1726;--mute:#5e5470;--panel:#ffffff;--panel2:#f4eff9;--line:#d8cfe3}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.disp{font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;font-weight:400;letter-spacing:.01em;line-height:1.05}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(3vw,12px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{display:flex;align-items:center;gap:10px;padding:12px 0;flex-wrap:wrap}
+.logo{font-size:22px;margin-right:auto;background:none;border:0;padding:0}
+.logo span{color:var(--red)}
+.hearts{display:flex;gap:3px;align-items:center}
+.hearts i{width:18px;height:18px;display:block;background:var(--red);clip-path:path("M9 16.5 1.6 9.3A4.5 4.5 0 0 1 9 3.6a4.5 4.5 0 0 1 7.4 5.7Z")}
+.hearts i.off{background:var(--line)}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px;font-weight:700;min-height:40px}
+.pill.rec{background:var(--paper);color:var(--paperInk);border-color:var(--paper)}
+.casechip{font-size:14px;color:var(--mute);width:100%;order:9}
+@media(min-width:700px){.casechip{width:auto;order:0}}
+</style>
+<div class="wrap">
+  <div class="bar">
+    <button class="logo disp" id="home" aria-label="Back to title screen">THE <span>WITNESS</span></button>
+    <span class="casechip" id="casechip"></span>
+    <div class="hearts" id="hearts" aria-label="Credibility"></div>
+    <button class="pill rec" id="openRec">Case file</button>
+  </div>
+</div>
+
+<style>
+.stageWrap{position:relative}
+.stage{position:relative;aspect-ratio:3/2;border-radius:16px;overflow:hidden;background:#0b0810 center/cover no-repeat;box-shadow:0 20px 50px -20px #000}
+.stage::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(10,6,16,.55));pointer-events:none}
+.spot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #fff;background:rgba(232,52,78,.35);z-index:4;display:grid;place-items:center;color:#fff;font-weight:900;box-shadow:0 0 0 0 rgba(232,52,78,.7);animation:pulse 1.8s infinite}
+.spot.got{background:rgba(31,181,168,.55);animation:none;border-color:#dff}
+@keyframes pulse{70%{box-shadow:0 0 0 16px rgba(232,52,78,0)}100%{box-shadow:0 0 0 0 rgba(232,52,78,0)}}
+.cut{position:absolute;bottom:11%;width:30%;max-width:240px;aspect-ratio:1;border-radius:14px;overflow:hidden;border:4px solid #fff;z-index:3;box-shadow:0 12px 30px -10px #000;transition:transform .25s;pointer-events:none}
+.cut img{width:100%;height:100%;object-fit:cover;display:block}
+.cut.l{left:3%}.cut.r{right:3%}
+.cut.shake{animation:shake .5s}
+@keyframes shake{20%,60%{transform:translateX(-8px) rotate(-2deg)}40%,80%{transform:translateX(8px) rotate(2deg)}}
+.title{position:absolute;left:4%;top:5%;z-index:3;background:var(--paper);color:var(--paperInk);padding:8px 14px;border-radius:10px;transform:rotate(-2deg);box-shadow:4px 4px 0 var(--red)}
+.title b{display:block;font-size:clamp(17px,2.6vw,26px)}
+.title small{font-size:13px;font-weight:700}
+.box{position:relative;margin-top:-5%;z-index:5;margin-inline:2%;background:rgba(20,13,30,.94);border:2px solid #fff3;border-radius:16px;padding:22px 20px 16px;min-height:120px;cursor:pointer;color:#f3eff8}
+.box .name{position:absolute;top:-18px;left:18px;background:var(--teal);color:#fff;padding:3px 14px;border-radius:8px;font-weight:900;font-size:15px}
+.box .name.sus{background:var(--red)}.box .name.wit{background:var(--gold);color:#2a1d00}
+.box p{margin:0;font-size:clamp(16px,1.9vw,19px);font-weight:500;min-height:3.2em}
+.box .more{position:absolute;right:16px;bottom:8px;font-size:13px;color:#cbbfdc}
+@media(max-width:700px){.box{margin-top:12px;margin-inline:0}.cut{width:27%;bottom:4%;border-width:3px}}
+@media(max-width:600px){.title{display:none}.spot{width:34px;height:34px;margin:-17px 0 0 -17px;border-width:2px;font-size:13px}}
+</style>
+<main class="wrap">
+  <div class="stageWrap">
+    <div class="stage" id="stage" role="img" aria-label="Scene"></div>
+    <div class="box" id="box" tabindex="0" role="button" aria-live="polite" aria-label="Dialogue. Tap to continue.">
+      <span class="name" id="bname">Mina</span>
+      <p id="btext"></p>
+      <span class="more" id="bmore"></span>
+    </div>
+  </div>
+
+<style>
+.tabs{display:flex;gap:6px;margin:18px 0 10px;overflow-x:auto}
+.tabs button{flex:1 0 auto;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 14px;font-weight:700;min-height:46px;text-align:left}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button:disabled{opacity:.4;cursor:not-allowed}
+.tabs small{display:block;font-weight:500;font-size:12px;opacity:.75}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:40px}
+.panel h2{font-size:clamp(22px,3vw,28px);margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 12px;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.card{background:var(--paper);color:var(--paperInk);border-radius:12px;padding:12px 14px;border:0;text-align:left;width:100%}
+.card b{display:block;font-weight:900}.card span{font-size:14px;display:block}
+.card.note{background:#fff4c9}.card.who{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center}
+.card.who img{width:56px;height:56px;border-radius:10px;object-fit:cover}
+.card.empty{background:none;border:2px dashed var(--line);color:var(--mute)}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;margin-bottom:10px}
+.msg{padding:9px 13px;border-radius:14px;max-width:88%;font-size:16px}
+.msg.you{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px}
+.msg.wit{align-self:flex-start;background:var(--panel2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;text-align:left}
+.chips button.used{opacity:.5}
+.chips button .k{color:var(--gold);font-weight:900}
+form.ask{display:flex;gap:6px}
+form.ask input{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px;min-height:46px}
+.btn{border:0;border-radius:12px;padding:11px 18px;font-weight:900;min-height:46px;background:var(--ink);color:var(--bg)}
+.btn.red{background:var(--red);color:#fff}.btn.teal{background:var(--teal);color:#fff}.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.lineup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.lineup button{border:2px solid var(--line);background:var(--panel2);border-radius:14px;padding:8px;text-align:left}
+.lineup button[aria-pressed=true]{border-color:var(--red)}
+.lineup img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+.lineup b{display:block;margin-top:6px;font-size:15px}.lineup small{color:var(--mute);font-size:12px}
+.testi{background:var(--paper);color:var(--paperInk);border-radius:14px;padding:16px;position:relative}
+.testi .lab{font-family:"Dela Gothic One";color:var(--red);font-size:14px}
+.testi q{display:block;font-size:clamp(17px,2.2vw,21px);font-weight:700;quotes:"“" "”";margin:6px 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dots{display:flex;gap:5px;margin-left:auto}.dots i{width:10px;height:10px;border-radius:50%;background:#cfc6d8}.dots i.on{background:var(--red)}
+.board{background:var(--paper);color:var(--paperInk);border-radius:14px;padding:18px;font-size:clamp(17px,2.2vw,21px);line-height:2.3;font-weight:700}
+.board select{font-size:16px;font-weight:700;border:2px solid var(--paperInk);border-radius:8px;padding:4px 8px;background:#fff;color:var(--paperInk);max-width:100%}
+.board select.ok{border-color:#1d8a5c;background:#e2f6ec}
+.result{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line)}
+.rank{font-family:"Dela Gothic One";font-size:56px;color:var(--gold);line-height:1;float:right;margin-left:12px}
+</style>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <section class="panel" id="panel"></section>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;z-index:50;background:rgba(8,5,12,.7);display:grid;place-items:end center;padding:12px}
+.sheet{width:min(860px,100%);max-height:86vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.sheet header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.sheet header h3{margin:0 auto 0 0;font-size:24px}
+.rtabs{display:flex;gap:6px;margin-bottom:12px}
+.rtabs button{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:7px 14px;font-weight:700;min-height:40px}
+.rtabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.present .card{cursor:pointer;outline:2px solid transparent}.present .card:hover{outline-color:var(--red)}
+.boom{position:fixed;inset:0;z-index:60;display:grid;place-items:center;pointer-events:none;background:rgba(232,52,78,.25)}
+.boom div{background:var(--red);color:#fff;transform:rotate(-6deg);padding:18px 6vw;font-size:clamp(38px,9vw,96px);box-shadow:0 0 0 8px #fff,0 30px 80px #000;animation:slam .7s cubic-bezier(.2,1.6,.4,1)}
+.boom small{display:block;font-size:.3em;text-align:right;font-family:"Zen Kaku Gothic New";font-weight:900}
+@keyframes slam{from{transform:rotate(-6deg) scale(2.4);opacity:0}to{transform:rotate(-6deg) scale(1);opacity:1}}
+.cover{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);height:min(46vh,420px)}
+.strip div{background:center/cover;clip-path:polygon(12% 0,100% 0,88% 100%,0 100%);margin:0 -4%}
+.coverIn{max-width:1100px;margin:0 auto;padding:22px max(3vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
+.coverIn h1{position:relative;font-size:clamp(46px,8vw,88px);margin:-0.3em 0 10px;text-shadow:4px 4px 0 var(--red)}
+.coverIn p{font-size:17px;max-width:52ch}
+.cast{display:flex;margin:6px 0 18px}.cast img{width:64px;height:64px;border-radius:50%;border:3px solid var(--bg);margin-right:-12px;object-fit:cover}
+.chap{display:flex;flex-direction:column;gap:8px}
+.chap button{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:8px;min-height:64px}
+.chap button img{width:64px;height:44px;object-fit:cover;border-radius:8px}
+.chap button:disabled{opacity:.45;cursor:not-allowed}
+.chap b{display:block}.chap small{color:var(--mute)}
+.chap .rk{font-family:"Dela Gothic One";color:var(--gold);font-size:22px;padding-right:8px}
+@media(max-width:760px){.coverIn{grid-template-columns:1fr}.strip{height:30vh}}
+</style>
+<div class="modal" id="rec" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="recT">
+  <header><h3 id="recT">Case file</h3><button class="btn ghost" id="recX">Close</button></header>
+  <p class="sub" id="recHint"></p>
+  <div class="rtabs" id="rtabs"></div>
+  <div class="cards" id="reclist"></div>
+</div></div>
+<div class="boom" id="boom" hidden><div class="disp">CONTRADICTION!<small>矛盾だ!</small></div></div>
+
+<div class="cover" id="cover">
+  <div class="strip" id="strip"></div>
+  <div class="coverIn">
+    <div>
+      <h1 class="disp">THE<br>WITNESS</h1>
+      <div class="cast" id="castRow"></div>
+      <p>You lead an international crime scene unit. Your partner Mina reads the scene. I play the witness in every city: I saw part of what happened, and I'll answer whatever you ask. Catch the liar, prove it, close the case.</p>
+      <p class="note">Five cases. No violence, just thieves, saboteurs and one mastermind.</p>
+    </div>
+    <div class="chap" id="chap"></div>
+  </div>
+</div>
+
+<script>
+{
+const A='art/';
+const P={mina:'Mina Vale',sam:'Sam Reyes',yuki:'Yuki Tanaka',fang:'Auntie Fang',theo:'Théo Martin',diane:'Diane Holt',marco:'Marco Bell',lena:'Lena Fisk',haruto:'Haruto Mori',mei:'Mei Ishii',kenji:'Kenji Arai',wang:'Wang Hao',lily:'Lily Zhou',koh:'David Koh',antoine:'Antoine Roux',camille:'Camille Duval',elodie:'Élodie Marchand'};
+const ROLE={mina:'Forensic analyst, your partner',sam:'Catering server',yuki:'Runs the coffee stand',fang:'Night cleaner',theo:'Pastry student',diane:'Gallery owner',marco:'Art handler',lena:'Art critic',haruto:'Shop clerk',mei:'Collector',kenji:'Courier',wang:'Chief technology officer',lily:'Intern',koh:'Investor',antoine:'Rival chef',camille:'Sous-chef',elodie:'Contest coordinator'};
+const img=k=>A+k+'.jpg';
+
+const CASES=[
+{id:'nyc',city:'New York',place:'Chelsea, Manhattan',time:'Friday, 9:40 pm',title:'The swapped painting',bg:'bg-nyc',wit:'sam',
+ intro:[['mina','Chelsea, 9:40 pm. Someone swapped a painting in the middle of a party. Bold.'],['mina','I flew in early to set up the lab. Old habit, don’t read into it.'],['mina','Our witness is Sam, a server at the opening. Servers see everything. Tap the red markers first.']],
+ ev:[{x:57,y:36,t:'The copy',d:'Paint on the edges is still tacky: painted in the last two days by someone who studied the original closely.',m:'Fresh paint. Whoever did this planned it for days.'},
+  {x:83,y:46,t:'Storage keypad',d:'The log shows the storage code entered at 9:12 pm. Only the owner and the art handler know the code.',m:'9:12 pm. Keep that time in your pocket.'},
+  {x:96,y:31,t:'Wine glass',d:'A glass with red lipstick on a storage shelf, poured for a private viewing at about 8:30 pm.',m:'Lipstick at 8:30. Before the swap. Probably a distraction.'},
+  {x:47,y:86,t:'Wet footprints',d:'Wet prints from a flat white sneaker sole run from the back door to the storage room. Rain started at 9:00 pm.',m:'White sneakers, and wet. Someone came in from outside after nine.'},
+  {x:11,y:60,t:'Insurance papers',d:'On the owner’s desk: the painting’s insured value was raised last month.',m:'A motive, sure. But a motive isn’t a method.'}],
+ facts:`You are Sam Reyes, a catering server at the Holt Gallery opening in Chelsea, New York. Diane Holt, the owner, gave a welcome speech from 9:00 to about 9:20 pm; you were near the stage and she never left the microphone. At about 9:10 pm you went down the back corridor for ice and saw a man come in through the back door, jacket soaked from the rain (rain started around 9:00), carrying something flat wrapped in a grey moving blanket toward the storage room. You only saw his back: dark curly hair, white sneakers that squeaked. Earlier you'd noticed the art handler wore spotless white sneakers, but you can't swear it was him. The art critic with red lipstick left at about 8:45, before the rain. You know nothing about codes or insurance. You're friendly, a bit nervous, and talk like a New Yorker.`,
+ chips:[['Where were you during the speech?','Mostly by the stage, refilling glasses. Diane talked from nine until twenty past and never left the mic.','w1','Diane was at the microphone from 9:00 to 9:20 pm.'],
+  ['What did you see in the back corridor?','A guy came in the back door around ten past nine, soaked from the rain, carrying something flat in a grey moving blanket. White sneakers, squeaking. Dark curly hair.','w2','At 9:10 pm a man with dark curly hair and white sneakers came in the back door carrying a flat package.'],
+  ['When did the critic leave?','The woman with the red lipstick? Quarter to nine, before the rain.',null],
+  ['Who do you think did it?','Honestly? I pour drinks. I only know what I saw.',null]],
+ sus:{diane:[['I was at the microphone from nine until twenty past.','Ask any guest. I had two hundred witnesses.'],['I raised the insurance because the painting’s value went up. That’s all.','Appraisals happen. It isn’t a crime.'],['Marco handles everything in storage.','I haven’t been in there all week.']],
+      marco:[['I was loading the van out front from 8:45 until 9:30.','The van was parked on 22nd Street. Check it.'],['I never went back inside. Not once.','Why would I? My job was the van.'],['If you want a motive, look at Diane’s insurance.','She’s the one who gets paid if that painting disappears.']],
+      lena:[['I had a private viewing with Diane at 8:30.','The glass in storage is mine, if you must know.'],['I left at 8:45, before the rain started.','My umbrella stayed dry all evening.'],['I never touched the painting.','I only write about art. I don’t carry it.']]},
+ culprit:'marco',lie:{1:['e1','e3','w2']},
+ confess:['Fine! I took it. But it wasn’t my idea.','A woman paid me in cash. She knew the gallery better than I did, even the code. She signed her note with a little magpie.'],
+ board:['[0] used [1] at [2], while Diane was [3].',[['Marco Bell','Diane Holt','Lena Fisk'],['the storage code','the insurance papers','the wine glass'],['8:30 pm','9:12 pm','9:40 pm'],['giving her speech','at a private viewing','loading the van']],[0,0,1,0]]},
+
+{id:'tyo',city:'Tokyo',place:'Akihabara',time:'Saturday, 7:05 pm',title:'The missing prototype',bg:'bg-tyo',wit:'yuki',
+ intro:[['mina','Akihabara. A one-of-a-kind game prototype just vanished from a locked case.'],['mina','I had a look around before you landed. Don’t worry, I didn’t touch anything.'],['mina','Yuki runs the coffee stand across the street. Best view in the neighbourhood.']],
+ ev:[{x:24,y:74,t:'Display case',d:'Unlocked, not forced. The key hangs on a hook behind the counter.',m:'No forced entry. Our thief knew where the key was.'},
+  {x:50,y:43,t:'Receipt roll',d:'Last sale at 6:42 pm: an ¥800 keychain, paid by card in the name of M. Ishii.',m:'Ms. Ishii was here at 6:42. Was she gone by 6:44?'},
+  {x:45,y:10,t:'Security recorder',d:'The camera feed cuts out at 6:50 pm. Its plug was pulled from behind the counter.',m:'Unplugged at 6:50 from behind the counter. Who was back there then?'},
+  {x:80,y:70,t:'Delivery slip',d:'A parcel signed for at 6:56 pm by the clerk, H. Mori. The driver’s scanner shows he pulled up at 6:55.',m:'The courier only arrived at 6:55. After the camera died.'},
+  {x:46,y:30,t:'Pawn ticket',d:'In the clerk’s apron: a pawn shop ticket for a guitar, dated last week.',m:'Money trouble. Tempting theory. Let’s not marry it yet.'}],
+ facts:`You are Yuki Tanaka, who runs a small coffee stand directly across the street from Pixel Den, a retro game shop in Akihabara, Tokyo. You can see straight in through its big front window. It drizzled all evening. At about 6:49 pm the clerk, Haruto, came outside to take a phone call and stood by the door with his back to the shop until about 6:53. While he was outside, a woman in a green beret with a big tote bag was still inside, near the counter. She hurried out at about 6:53, as the clerk went back in, walking fast toward the station. A courier van pulled up at about 6:55 and the driver was in and out in two minutes. You did not see anyone take anything and can't see behind the counter clearly. You are cheerful and observant and sometimes add a Japanese word.`,
+ chips:[['What can you see from your stand?','Straight into Pixel Den through the big window. Not much else to watch between customers, ne.',null],
+  ['Did the clerk ever leave the counter?','Yes, around ten to seven he came outside for a phone call. Back to the shop, about four minutes, until 6:53.','w1','The clerk was outside on a phone call from about 6:49 to 6:53 pm.'],
+  ['Was anyone inside while he was out?','A woman in a green beret with a big tote bag. Near the counter. She left in a hurry right as he went back in, about 6:53.','w2','A woman in a green beret was inside alone, near the counter, until about 6:53 pm.'],
+  ['When did the courier arrive?','After that. Around 6:55. In and out in two minutes, like every Saturday.',null]],
+ sus:{haruto:[['I only stepped outside for one phone call.','My landlord. It wasn’t a fun call.'],['I never touched the camera.','I didn’t even know it was off until you told me.'],['Yes, I pawned my guitar. Rent was due.','That doesn’t make me a thief.']],
+      mei:[['I bought a keychain at 6:42.','The receipt has my name on it. I’m not hiding.'],['I left the shop by 6:44.','I had a train to catch. I was long gone.'],['The clerk was alone with that case all evening.','Ask yourself who had the key.']],
+      kenji:[['I pulled up at 6:55 with a parcel.','Same time every Saturday.'],['I was gone by 6:57.','Twelve more stops that night.'],['I never went behind the counter.','He signed at the front. Always does.']]},
+ culprit:'mei',lie:{1:['w2']},
+ confess:['I wanted it. I’ve wanted it for ten years.','A woman sent me the shop’s camera layout and told me when the clerk’s landlord always calls. No name. Just a magpie stamp.'],
+ board:['[0] stayed inside while the clerk was [1], unplugged [2] at [3], and took the prototype.',[['Mei Ishii','Haruto Mori','Kenji Arai'],['on a phone call outside','signing for a parcel','at the pawn shop'],['the security camera','the display case light','the receipt printer'],['6:42 pm','6:50 pm','6:56 pm']],[0,0,0,1]]},
+
+{id:'sha',city:'Shanghai',place:'Lujiazui, Pudong',time:'Tuesday, 10:52 pm',title:'The leaked design',bg:'bg-sha',wit:'fang',
+ intro:[['mina','Thirty-second floor, Lujiazui. A robot design printed at 10:52 pm and walked out the door.'],['mina','I came up a day ahead to check the building’s systems. Purely professional.'],['mina','Auntie Fang cleans this floor every night. Nobody notices cleaners. That’s why they notice everything.']],
+ ev:[{x:94,y:52,t:'Badge log',d:'32nd floor tonight: Wang Hao in 10:05, out 10:40 pm. Lily Zhou in 10:30, out 11:20 pm. No other badges.',m:'Only two people on this floor tonight. Compare the times.'},
+  {x:60,y:58,t:'Printer log',d:'“Prototype_v7.pdf”, 46 pages, printed at 10:52 pm from Wang Hao’s workstation.',m:'Printed from Wang’s computer at 10:52. Was Wang still here?'},
+  {x:17,y:47,t:'Wang Hao’s desk',d:'His computer is still logged in and unlocked. A sticky note with his password is on the monitor.',m:'A password on a sticky note. Anyone could have used this machine.'},
+  {x:13,y:74,t:'Visitor book',d:'David Koh signed in at 9:00 pm as Wang Hao’s guest and signed out at 9:45 pm.',m:'Mr. Koh left an hour before the print. Hm.'},
+  {x:83,y:45,t:'Meeting room 3201',d:'Booked by Lily Zhou 10:30–11:00 pm for a “university call”. The room’s video system logged no call.',m:'A booked call that never happened. Interesting.'}],
+ facts:`You are Auntie Fang, the night cleaner on the 32nd floor of an office tower in Lujiazui, Shanghai. Your shift starts at 10:00 pm. At about 10:40 pm you saw Wang Hao, the CTO, rush to the lift saying he'd miss the last metro; he left his computer on. At about 10:45 you vacuumed meeting room 3201: lights off, chairs pushed in, nobody inside. At about 10:50 you were emptying bins near the big printer and saw the young intern with a ponytail and a big laptop bag typing at Wang Hao's desk, then taking a thick stack of paper from the printer and putting it in her laptop bag. The visitor, a tall man in a suit, left before your shift; you never saw him. You speak plainly, warmly, a bit motherly, and sometimes say "aiya".`,
+ chips:[['When did Wang Hao leave?','About twenty to eleven. He ran for the lift, worried about the last metro. Left his computer on, aiya.','w1','Wang Hao left at about 10:40 pm and left his computer on.'],
+  ['Was anyone in meeting room 3201?','No one. I vacuumed it around quarter to eleven. Lights off, chairs pushed in.','w2','Meeting room 3201 was empty with the lights off at about 10:45 pm.'],
+  ['What did you see near the printer?','The young intern with the ponytail. Typing at Mr. Wang’s desk, then a thick pile from the printer into her laptop bag. Ten to eleven.','w3','At about 10:50 pm the intern typed at Wang’s desk and put a printout in her bag.'],
+  ['Did you see the investor?','The tall man in the suit? Gone before my shift. I start at ten.',null]],
+ sus:{wang:[['I left at 10:40 to catch the last metro.','The badge log will tell you.'],['I didn’t print anything tonight.','I was out the door before ten fifty.'],['Yes, my password was on a sticky note.','Stupid, I know. Everyone knows it.']],
+      lily:[['I badged in at 10:30 to use a meeting room.','I needed somewhere quiet.'],['From 10:30 to 11:00 I was on a video call in room 3201.','My university advisor. We talked about my thesis.'],['Wang must have printed it before he left.','Everyone knows his password anyway.']],
+      koh:[['I met Wang at nine and left at 9:45.','The visitor book has my signature.'],['I pulled my funding. I didn’t steal their design.','Why would I want a company I just left?'],['I never went near the printer.','I don’t print things. I have assistants.']]},
+ culprit:'lily',lie:{1:['e4','w2'],2:['e0','e1','w1']},
+ confess:['The rival offered me a real job. I just had to bring something with me.','Their consultant told me Wang leaves at 10:40 and where his password was. She had a silver bird pin. A magpie.'],
+ board:['[0] printed the design from [1] at [2]; her [3] never happened.',[['Lily Zhou','Wang Hao','David Koh'],['Wang Hao’s unlocked computer','the reception laptop','her own phone'],['9:45 pm','10:40 pm','10:52 pm'],['university call','metro ride','visitor sign-in']],[0,0,2,0]]},
+
+{id:'par',city:'Paris',place:'Le Marais',time:'Sunday, 1:50 pm',title:'Salt in the sugar',bg:'bg-par',wit:'theo',
+ intro:[['mina','Le Marais. Someone salted a champion’s sugar. In Paris, that’s practically a war crime.'],['mina','The obvious suspect is the rival chef. Too obvious, if you ask me.'],['mina','Théo is a student volunteer. He ran back into the kitchen during lunch. Be gentle, he’s shaking.']],
+ ev:[{x:46,y:55,t:'Sugar canister',d:'Filled with grey Guérande sea salt, the signature ingredient of rival chef Antoine Roux.',m:'Antoine’s trademark salt. It practically has his name on it. Too neat.'},
+  {x:8,y:52,t:'Antoine’s salt jar',d:'At his station, his jar of grey salt is full, the factory seal unbroken.',m:'His own jar is sealed. So where did this salt come from?'},
+  {x:82,y:33,t:'Supply room sheet',d:'One bag of grey salt signed out at 1:10 pm. Initial: “C.”',m:'1:10 pm, signed “C.” Who uses that initial?'},
+  {x:60,y:58,t:'Piping bag',d:'A torn piping bag beside the canister that smells strongly of lavender hand cream.',m:'Lavender hand cream. Someone touched this recently.'},
+  {x:93,y:80,t:'Market receipt',d:'Camille Duval’s receipt from the Marché des Enfants Rouges, timed 12:35 pm.',m:'12:35. Before the lunch break started, not during it.'}],
+ facts:`You are Théo Martin, a pastry student volunteering at a pastry contest in Le Marais, Paris. During the lunch break (1:00-1:45 pm) you helped serve the judges upstairs; Élodie Marchand, the coordinator, was upstairs running the lunch, and you passed her on the stairs at 1:15 pm. At about 1:20 pm you ran down to the kitchen for your phone. The kitchen smelled strongly of lavender, like hand cream. Someone in a white chef jacket and a navy apron (only Inès Laurent's team wears navy) with a short dark bob was bent over Inès's station, back to you. A market basket with leeks sat by the door. Through the window you saw rival chef Antoine Roux in the café across the street with journalists, both when you came in and when you left. You are young, polite, nervous, and use the odd French word.`,
+ chips:[['Where were you during lunch?','Upstairs, serving the judges. Élodie ran everything. I passed her on the stairs at 1:15 with a tray.','w1','Élodie was upstairs at the judges’ lunch; Théo passed her at 1:15 pm.'],
+  ['What did you notice in the kitchen?','Lavender, très fort, like hand cream. Someone at Inès’s station in a navy apron, short dark bob. And a market basket with leeks by the door. About 1:20.','w2','At 1:20 pm someone in a navy apron with a short dark bob was at Inès’s station; a market basket was already by the door.'],
+  ['Where was Antoine?','In the café across the street with journalists. I saw him through the window when I came in and when I left.','w3','Antoine was in the café across the street the whole time Théo was in the kitchen.'],
+  ['Who do you think did it?','Je ne sais pas. I only saw what I saw.',null]],
+ sus:{antoine:[['I was at lunch with journalists across the street, 1:00 to 1:45.','Three of them. They wrote down every word I said.'],['My salt jar is sealed. Go and look.','I open a new one each morning. Not today.'],['Someone wants me out of this contest.','And I know exactly why. I’m the best.']],
+      camille:[['I was at the Marché des Enfants Rouges from 1:00 to 1:50.','Shopping for tomorrow. Leeks, herbs.'],['I never went near the supply room.','I had no reason to. Inès keeps her own stock.'],['That grey salt is Antoine’s. Isn’t it obvious?','Everyone knows it’s his trademark.']],
+      elodie:[['I ran the judges’ lunch upstairs, 1:00 to 1:45.','Twelve judges, nine courses. I didn’t sit down once.'],['I sign supplies out with my initials, É.M.','Every time. It’s the rule.'],['The kitchen was locked during lunch.','Only competitors have the code.']]},
+ culprit:'camille',lie:{0:['w2'],1:['e2'],2:['e1']},
+ confess:['Inès stole my recipe and put her name on it! I wanted her to taste failure once.','A woman told me Antoine’s salt would frame him perfectly. She’d been in this kitchen the day before, before anyone. She wore a magpie pin.'],
+ board:['[0] signed out [1] at [2] and used it to frame [3].',[['Camille Duval','Élodie Marchand','Antoine Roux'],['grey salt','lavender hand cream','a piping bag'],['12:35 pm','1:10 pm','1:45 pm'],['Antoine Roux','Inès Laurent','Élodie Marchand']],[0,0,1,0]]},
+
+{id:'fin',city:'Lyon',place:'Unit headquarters',time:'Monday, 9:00 am',title:'The Magpie',bg:'board',wit:null,
+ intro:[['mina','Four cities, four culprits, and every one of them described the same woman. The Magpie.'],['mina','I pinned everything to the board. Flight records came in from all four airports this morning.'],['mina','Whoever she is, she always got there first. Shall we find her, partner?']],
+ ev:[{x:22,y:30,t:'Flight records',d:'Mina Vale landed one day before the unit in New York, Tokyo, Shanghai and Paris.',m:'Ah. Those are… mine. I always go early to set up. You know that.'},
+  {x:73,y:30,t:'Four confessions',d:'Marco, Mei, Lily and Camille each describe a woman with a silver magpie pin who knew the scene before anyone else.',m:'Silver pin, knew every scene in advance. A professional.'},
+  {x:50,y:70,t:'Hotel receipts',d:'Unit expense claims: Mina’s hotel nights in each city start the night before each crime.',m:'Expense reports. Riveting. I’d skip those.'}],
+ sus:{mina:[['The Magpie is a professional. Probably someone none of us has ever met.','A ghost, if you ask me.'],['I always fly in with the unit. I’ve never been in a city a day early.','We travel together. Every time.'],['And I’ve never worn a magpie pin in my life.','Birds aren’t really my style.']]},
+ culprit:'mina',lie:{1:['e0','e2'],2:['p:mina']},
+ confess:['…Clever. I collected each city’s secrets, then sold them to people with a grudge.','The unit was the perfect cover. I suppose this is where I say: well played, partner.'],
+ board:['The Magpie is [0]. She arrived [1] in every city and recruited people with [2].',[['Mina Vale','David Koh','Diane Holt'],['a day before the unit','with the unit','after the crime'],['a grudge or a need','a criminal record','a fortune to lose']],[0,0,0]]}
+];
+
+/* ---------- state ---------- */
+const KEY='witness-v2';
+let S={c:{},cur:0};
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.c)S=j}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const st=i=>S.c[CASES[i].id]||(S.c[CASES[i].id]={ev:[],notes:[],chat:[],used:[],hearts:5,broke:false,closed:false,rank:'',tries:0,intro:false,phase:'scene',sel:null,si:0,fails:0});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let sample=null,busy=false,presentMode=false,recTab='ev';
+const C=()=>CASES[S.cur],T=()=>st(S.cur);
+const unlocked=i=>i===0||st(i-1).closed;
+
+/* ---------- dialogue ---------- */
+let q=[],typing=null,full='',onDone=null;
+function say(lines,done){q=lines.slice();onDone=done||null;next()}
+function next(){
+ if(typing){clearInterval(typing);typing=null;$('btext').textContent=full;$('bmore').textContent=q.length?'Tap to continue':'';return}
+ if(!q.length){$('bmore').textContent='';const f=onDone;onDone=null;if(f)f();return}
+ const [who,txt]=q.shift();
+ $('bname').textContent=P[who]||who;$('bname').className='name'+(who==='mina'?'':who===C().wit?' wit':' sus');
+ if(P[who]){if(C().id==='fin'&&T().broke&&who==='mina'){document.querySelector('.cut.l')?.remove();showCut('r','mina',true)}else showCut(who==='mina'||who===C().wit?'l':'r',who)}
+ full=txt;let i=0;$('btext').textContent='';$('bmore').textContent='';
+ const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(rm){$('btext').textContent=txt;$('bmore').textContent=q.length?'Tap to continue':'';return}
+ typing=setInterval(()=>{i+=2;$('btext').textContent=txt.slice(0,i);if(i>=txt.length){clearInterval(typing);typing=null;$('bmore').textContent=q.length?'Tap to continue':''}},16);
+}
+$('box').addEventListener('click',next);$('box').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();next()}});
+function showCut(side,who,shock){
+ const old=document.querySelector('.cut.'+side);if(old)old.remove();
+ const d=document.createElement('div');d.className='cut '+side;d.innerHTML=`<img alt="${esc(P[who])}" src="${img(shock?who+'-shock':who)}">`;$('stage').appendChild(d);return d;
+}
+
+/* ---------- stage ---------- */
+function drawStage(){
+ const c=C(),s=T(),el=$('stage');
+ if(c.bg==='board'){el.style.backgroundImage='none';el.style.background='repeating-linear-gradient(45deg,#3a2a1c 0 6px,#432f1f 6px 12px)';}
+ else{el.style.background='';el.style.backgroundImage=`url(${A+c.bg}.jpg)`}
+ let h=`<div class="title"><b class="disp">${esc(c.title)}</b><small>${esc(c.place)}, ${esc(c.city)}. ${esc(c.time)}</small></div>`;
+ if(c.bg==='board'){h+=CASES.slice(0,4).map((x,i)=>`<img src="${A+x.bg}.jpg" alt="" style="position:absolute;width:24%;left:${4+i*24}%;top:${i%2?40:34}%;transform:rotate(${i%2?3:-4}deg);border:6px solid #fff;box-shadow:0 8px 20px #000">`).join('')+`<svg viewBox="0 0 100 66" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;z-index:1"><path d="M16 40 L40 46 L64 40 L88 46" stroke="#e8344e" stroke-width=".6" fill="none"/></svg>`}
+ h+=c.ev.map((e,i)=>`<button class="spot${s.ev.includes(i)?' got':''}" style="left:${e.x}%;top:${e.y}%" data-ev="${i}" aria-label="${s.ev.includes(i)?esc(e.t):'Unexamined clue '+(i+1)}">${s.ev.includes(i)?'✓':'?'}</button>`).join('');
+ el.innerHTML=h;
+}
+$('stage').addEventListener('click',e=>{const b=e.target.closest('[data-ev]');if(!b)return;const c=C(),s=T(),i=+b.dataset.ev,ev=c.ev[i];const first=!s.ev.includes(i);if(first){s.ev.push(i);save()}drawStage();say([['mina',(first?'New evidence: '+ev.t+'. ':'')+ev.m]]);render()});
+
+/* ---------- top bar ---------- */
+function bar(){const c=C(),s=T();$('casechip').textContent=`Case ${S.cur+1} of 5. ${c.city}`;$('hearts').innerHTML=Array.from({length:5},(_,i)=>`<i class="${i<s.hearts?'':'off'}"></i>`).join('')}
+
+/* ---------- phases ---------- */
+const PH=[['scene','Investigate'],['wit','Witness'],['cross','Cross-examine'],['close','Close the case']];
+function gate(ph){const c=C(),s=T();if(ph==='scene')return true;if(ph==='wit')return !!c.wit;if(ph==='cross')return s.ev.length===c.ev.length&&(c.wit?s.notes.length>=2:true);if(ph==='close')return s.broke;return false}
+function sub(ph){const c=C(),s=T();if(ph==='scene')return `${s.ev.length} of ${c.ev.length} clues`;if(ph==='wit')return c.wit?`${s.notes.length} notes`:'Not in this case';if(ph==='cross')return s.broke?'Lie exposed':gate('cross')?'Ready':'Locked';return s.closed?'Closed, rank '+s.rank:gate('close')?'Ready':'Locked'}
+function render(){
+ const c=C(),s=T();bar();
+ $('tabs').innerHTML=PH.map(([k,l])=>`<button role="tab" data-ph="${k}" aria-selected="${s.phase===k}" ${gate(k)?'':'disabled'}>${l}<small>${sub(k)}</small></button>`).join('');
+ const p=$('panel');
+ if(s.phase==='scene'){
+  p.innerHTML=`<h2 class="disp">Search the scene</h2><p class="sub">Tap the red markers in the picture. Mina explains each clue. ${c.wit?'Then question the witness: two notes from them unlock the cross-examination.':'Find every clue to unlock the cross-examination.'}</p><div class="cards">${c.ev.map((e,i)=>s.ev.includes(i)?`<div class="card"><b>${esc(e.t)}</b><span>${esc(e.d)}</span></div>`:`<div class="card empty"><b>Clue ${i+1}</b><span>Not found yet</span></div>`).join('')}</div>${gate('cross')&&!s.broke?'<p class="note">You have enough. Head to Cross-examine.</p>':''}`;
+ } else if(s.phase==='wit'){
+  const w=c.wit;
+  p.innerHTML=`<div class="row" style="margin-bottom:10px"><img src="${img(w)}" alt="" style="width:64px;height:64px;border-radius:14px;object-fit:cover"><div><h2 class="disp" style="margin:0">${esc(P[w])}</h2><p class="sub" style="margin:0">${esc(ROLE[w])}. Played by me, live.</p></div></div>
+  <div class="chat" id="chat"></div><div class="chips" id="chips">${c.chips.map((x,i)=>`<button data-q="${i}" class="${s.used.includes(i)?'used':''}">${x[2]?'<span class="k">★ </span>':''}${esc(x[0])}</button>`).join('')}</div>
+  <form class="ask" id="ask" ${sample?'':'hidden'}><input id="askIn" maxlength="240" placeholder="Ask ${esc(P[w].split(' ')[0])} anything, in any language" aria-label="Your question"><button class="btn teal" id="askBtn">Ask</button></form>
+  <p class="note" id="asknote">${sample?'★ questions add notes to your case file. Your own questions get live answers.':'★ questions add notes to your case file.'} Notes: ${s.notes.length}.</p>`;
+  drawChat();
+ } else if(s.phase==='cross'){
+  const ids=Object.keys(c.sus),sel=s.sel&&c.sus[s.sel]?s.sel:null;
+  let h=`<h2 class="disp">Cross-examination</h2><p class="sub">${s.broke?'You broke the lie. Close the case.':'Pick who to question. Read each statement, Press for more, and Present evidence on the one that’s a lie. A wrong present costs a heart.'}</p>`;
+  if(ids.length>1)h+=`<div class="lineup">${ids.map(k=>`<button data-sus="${k}" aria-pressed="${sel===k}"><img src="${img(k)}" alt=""><b>${esc(P[k])}</b><small>${esc(ROLE[k])}</small></button>`).join('')}</div>`;
+  const who=ids.length===1?ids[0]:sel;
+  if(who){const t=c.sus[who],i=Math.min(s.si,t.length-1);h+=`<div class="testi"><div class="row"><span class="lab">${esc(P[who])}, statement ${i+1} of ${t.length}</span><span class="dots">${t.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</span></div><q>${esc(t[i][0])}</q><div class="row"><button class="btn ghost" data-nav="-1" style="color:var(--paperInk);border-color:#cfc6d8" ${i?'':'disabled'}>Back</button><button class="btn ghost" data-nav="1" style="color:var(--paperInk);border-color:#cfc6d8" ${i<t.length-1?'':'disabled'}>Next</button><button class="btn teal" data-press>Press</button><button class="btn red" data-present ${s.broke?'disabled':''}>Present evidence</button></div></div>`;if(ids.length===1)s.sel=who}
+  else h+=`<p class="note">Choose a suspect above.</p>`;
+  p.innerHTML=h;
+ } else {
+  const [tpl,opts,ans]=c.board;let k=0;
+  const sent=esc(tpl).replace(/\[(\d)\]/g,(_,n)=>{n=+n;const v=(s.pick||[])[n];return `<select data-b="${n}" aria-label="Blank ${n+1}" ${s.closed?'disabled':''}><option value="">choose…</option>${opts[n].map((o,j)=>`<option value="${j}" ${v===j?'selected':''}>${esc(o)}</option>`).join('')}</select>`});
+  let h=`<h2 class="disp">Deduction board</h2><p class="sub">Fill every blank to reconstruct what happened.</p><div class="board">${sent}</div><div class="row" style="margin-top:12px"><button class="btn red" id="check" ${s.closed?'disabled':''}>Close the case</button><span class="note" id="bnote"></span></div>`;
+  if(s.closed){const nx=S.cur<4;h+=`<div class="result"><span class="rank">${s.rank}</span><b>Case closed.</b><p style="margin:4px 0 10px">${esc(c.confess.join(' '))}</p><div class="row">${nx?`<button class="btn teal" id="nextCase">Next: ${esc(CASES[S.cur+1].city)}</button>`:`<button class="btn teal" id="toTitle">See your casebook</button>`}</div></div>`}
+  p.innerHTML=h;
+ }
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!b||b.disabled)return;T().phase=b.dataset.ph;save();render();if(b.dataset.ph==='wit'){const s=T();if(!s.chat.length)say([[C().wit,'Hi. I saw part of what happened tonight. Ask me anything. I’ll tell you what I know, and I’ll say when I don’t.']])}});
+
+/* witness */
+function drawChat(){const c=C(),s=T(),b=$('chat');if(!b)return;b.innerHTML=s.chat.map(m=>`<div class="msg ${m.r==='you'?'you':'wit'}">${esc(m.t)}</div>`).join('')||`<p class="note">No questions yet.</p>`;b.scrollTop=b.scrollHeight}
+function addNote(id,txt){const s=T();if(!s.notes.find(n=>n.id===id)){s.notes.push({id,t:P[C().wit]+'’s account',d:txt});toast('Note added to the case file')}}
+$('panel').addEventListener('click',e=>{
+ const c=C(),s=T();
+ const qb=e.target.closest('[data-q]');if(qb&&!busy){const i=+qb.dataset.q,x=c.chips[i];s.chat.push({r:'you',t:x[0]},{r:'wit',t:x[1]});if(!s.used.includes(i))s.used.push(i);if(x[2])addNote(x[2],x[3]);save();say([[c.wit,x[1]]]);render();return}
+ const sb=e.target.closest('[data-sus]');if(sb){s.sel=sb.dataset.sus;s.si=0;save();render();showCut('r',s.sel);say([[s.sel,c.sus[s.sel][0][0]]]);return}
+ const nv=e.target.closest('[data-nav]');if(nv){s.si=Math.max(0,s.si+ +nv.dataset.nav);save();render();say([[s.sel,c.sus[s.sel][s.si][0]]]);return}
+ if(e.target.closest('[data-press]')){const t=c.sus[s.sel][s.si];say([[s.sel,t[1]]]);return}
+ if(e.target.closest('[data-present]')){openRec(true);return}
+ if(e.target.id==='check'){const [, ,ans]=c.board;const pick=[...document.querySelectorAll('[data-b]')].map(x=>x.value===''?null:+x.value);s.pick=pick;if(pick.some(v=>v===null)){$('bnote').textContent='Fill every blank first.';return}
+  const wrong=pick.filter((v,i)=>v!==ans[i]).length;document.querySelectorAll('[data-b]').forEach((x,i)=>x.classList.toggle('ok',wrong===0||false));
+  if(wrong){s.tries++;save();$('bnote').textContent=wrong<=2?`${wrong} blank${wrong>1?'s are':' is'} wrong.`:'Most of this is wrong. Check the evidence again.';return}
+  s.closed=true;const sc=s.hearts-Math.min(2,s.tries);s.rank=sc>=5?'S':sc>=4?'A':sc>=2?'B':'C';save();render();
+  say([S.cur<4?['mina','Case closed. Nice work, partner. One more thing: they all mentioned a magpie.']:['Unit chief','The Magpie is in custody. Five cities, five cases. Outstanding work, investigator.']]);return}
+ if(e.target.id==='nextCase'){S.cur++;save();startCase();return}
+ if(e.target.id==='toTitle'){showCover();return}
+});
+$('panel').addEventListener('change',e=>{if(e.target.matches('[data-b]')){const s=T();s.pick=[...document.querySelectorAll('[data-b]')].map(x=>x.value===''?null:+x.value);save()}});
+$('panel').addEventListener('submit',async e=>{
+ e.preventDefault();const inp=$('askIn');const qq=inp.value.trim();if(!qq||!sample||busy)return;const c=C(),s=T();inp.value='';
+ s.chat.push({r:'you',t:qq});drawChat();busy=true;$('askBtn').disabled=true;$('bname').textContent=P[c.wit];$('bname').className='name wit';showCut('l',c.wit);$('btext').textContent='…';
+ const hist=s.chat.slice(-12).map(m=>(m.r==='you'?'Investigator: ':P[c.wit]+': ')+m.t).join('\n');
+ const prompt=`You are role-playing a witness in a detective game. ${c.facts}\n\nRules: answer in character in 1 to 3 short spoken sentences, with no stage directions, quotation marks or lists. Only share what you know; if you didn't see something, say so and don't guess. Never say who is guilty. Share a detail only when the question touches on it. Answer in the same language as the investigator.\n\nConversation so far:\n${hist}\n\nReply as ${P[c.wit]} to the investigator's last question.`;
+ try{const r=await sample(prompt,{modelTier:'quick',cache:false,onText:({text})=>{$('btext').textContent=text}});const t=(r.text||'').trim()||'Sorry, could you ask that again?';s.chat.push({r:'wit',t});$('btext').textContent=t;save()}
+ catch(err){s.chat.pop();$('btext').textContent=err&&err.code==='not_granted'?'Live questions are off on this page. Use the suggested questions.':'That question didn’t go through. Try again, or tap a suggested question.';if(err&&err.code==='not_granted')sample=null}
+ finally{busy=false;render()}
+});
+
+/* case file + present */
+function recItems(){const c=C(),s=T();return{ev:s.ev.map(i=>({id:'e'+i,t:c.ev[i].t,d:c.ev[i].d})),notes:s.notes.map(n=>({id:n.id,t:n.t,d:n.d,note:1})),ppl:['mina',...(c.wit?[c.wit]:[]),...Object.keys(c.sus).filter(k=>k!=='mina')].map(k=>({id:'p:'+k,t:P[k],d:ROLE[k],who:k}))}}
+function openRec(pm){presentMode=!!pm;$('rec').hidden=false;$('recT').textContent=pm?'Present what?':'Case file';$('recHint').textContent=pm?'Choose the evidence, note or person that contradicts this statement.':'Everything you’ve found and heard in this case.';drawRec();$('recX').focus()}
+function drawRec(){const it=recItems();$('rtabs').innerHTML=[['ev','Evidence'],['notes','Witness notes'],['ppl','People']].map(([k,l])=>`<button data-rt="${k}" aria-selected="${recTab===k}">${l} (${it[k].length})</button>`).join('');
+ const L=it[recTab];$('reclist').className='cards'+(presentMode?' present':'');
+ $('reclist').innerHTML=L.length?L.map(x=>x.who?`<button class="card who" data-pid="${x.id}"><img src="${img(x.who)}" alt=""><span><b>${esc(x.t)}</b><span>${esc(x.d)}</span></span></button>`:`<button class="card${x.note?' note':''}" data-pid="${x.id}"><b>${esc(x.t)}</b><span>${esc(x.d)}</span></button>`).join(''):'<p class="note">Nothing here yet.</p>'}
+$('rtabs').addEventListener('click',e=>{const b=e.target.closest('[data-rt]');if(b){recTab=b.dataset.rt;drawRec()}});
+$('openRec').addEventListener('click',()=>openRec(false));
+const closeRec=()=>{$('rec').hidden=true;presentMode=false};
+$('recX').addEventListener('click',closeRec);$('rec').addEventListener('click',e=>{if(e.target.id==='rec')closeRec()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('rec').hidden)closeRec()});
+$('reclist').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b||!presentMode)return;closeRec();present(b.dataset.pid)});
+function present(id){
+ const c=C(),s=T();$('box').scrollIntoView({block:'center',behavior:'smooth'});const ok=s.sel===c.culprit&&(c.lie[s.si]||[]).includes(id);
+ if(ok){s.broke=true;save();boom();const cut=showCut('r',c.culprit,c.culprit==='mina');cut.classList.add('shake');
+  setTimeout(()=>{say([[ 'mina',c.culprit==='mina'?'That’s… my flight. My pin. You noticed.':'That’s it. Their story just fell apart.'],...c.confess.map(t=>[c.culprit,t]),...(c.culprit==='mina'?[]:[['mina','Now put it all together on the deduction board.']])],()=>{});T().phase='close';save();render()},900);return}
+ s.hearts--;save();bar();
+ const who=s.sel;const back=who===c.culprit?'That doesn’t prove anything. Read my statement again.':'That has nothing to do with what I said.';
+ if(s.hearts<=0){s.hearts=5;s.si=0;save();say([[who,back],['mina','We’ve lost all credibility on this one. Let’s regroup and start the questioning again.']]);render();return}
+ say([[who,back],['mina',`Careful. ${s.hearts} heart${s.hearts>1?'s':''} left.`]]);render();
+}
+function boom(){const b=$('boom');b.hidden=false;document.body.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&$('stage').animate([{transform:'translate(0)'},{transform:'translate(-10px,6px)'},{transform:'translate(8px,-6px)'},{transform:'translate(0)'}],{duration:350});setTimeout(()=>b.hidden=true,1100)}
+let tt;function toast(m){$('bmore').textContent=m;clearTimeout(tt);tt=setTimeout(()=>{if($('bmore').textContent===m)$('bmore').textContent=''},2200)}
+
+/* ---------- cover ---------- */
+function showCover(){
+ $('cover').hidden=false;
+ $('strip').innerHTML=CASES.slice(0,4).map(c=>`<div style="background-image:url(${A+c.bg}.jpg)"></div>`).join('');
+ $('castRow').innerHTML=['mina','sam','yuki','fang','theo'].map(k=>`<img src="${img(k)}" alt="${esc(P[k])}">`).join('');
+ $('chap').innerHTML=CASES.map((c,i)=>{const s=st(i),u=unlocked(i);return `<button data-ch="${i}" ${u?'':'disabled'}>${c.bg==='board'?`<img src="${img('mina')}" alt="">`:`<img src="${A+c.bg}.jpg" alt="">`}<span><b>${i+1}. ${esc(c.title)}</b><small>${u?esc(c.city):'Close the case before it'}</small></span><span class="rk">${s.closed?s.rank:''}</span></button>`}).join('')+(CASES.every((c,i)=>st(i).closed)?`<p class="note">All five cases closed. Ranks: ${CASES.map((c,i)=>st(i).rank).join(' ')}.</p><button class="btn ghost" id="reset">Start a new casebook</button>`:'');
+ window.scrollTo(0,0);
+}
+$('chap').addEventListener('click',e=>{if(e.target.id==='reset'){S={c:{},cur:0};save();showCover();return}const b=e.target.closest('[data-ch]');if(b&&!b.disabled){S.cur=+b.dataset.ch;save();startCase()}});
+$('home').addEventListener('click',showCover);
+function startCase(){
+ $('cover').hidden=true;window.scrollTo(0,0);document.querySelectorAll('.cut').forEach(x=>x.remove());
+ const s=T();drawStage();render();
+ if(!s.intro){s.intro=true;save();say(C().intro)}else say([['mina',s.closed?'This case is closed. Look around as much as you like.':'Welcome back. Pick up where you left off.']]);
+}
+
+showCover();
+if(window.claude&&claude.use){claude.use('sample').then(fn=>{if(fn){sample=fn;if(T().phase==='wit')render()}}).catch(()=>{})}
+}
+</script>
+</body>
+</html>
